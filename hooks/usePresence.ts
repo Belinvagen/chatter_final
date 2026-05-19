@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
-import { doc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 
 export function usePresence() {
@@ -15,10 +15,10 @@ export function usePresence() {
 
     const setOnline = async () => {
       try {
-        await updateDoc(userRef, {
+        await setDoc(userRef, {
           isOnline: true,
           lastSeen: serverTimestamp(),
-        });
+        }, { merge: true });
       } catch (err) {
         console.error("Failed to set online presence", err);
       }
@@ -26,10 +26,10 @@ export function usePresence() {
 
     const setOffline = async () => {
       try {
-        await updateDoc(userRef, {
+        await setDoc(userRef, {
           isOnline: false,
           lastSeen: serverTimestamp(),
-        });
+        }, { merge: true });
       } catch (err) {
         console.error("Failed to set offline presence", err);
       }

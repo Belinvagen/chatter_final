@@ -124,7 +124,7 @@ export async function editMessage(chatId: string, messageId: string, newText: st
   // Last message preview will just stay as is, or update if it happens to be the last one and the user sends another.
 }
 
-import { deleteDoc, arrayUnion } from "firebase/firestore";
+import { deleteDoc, arrayUnion, arrayRemove } from "firebase/firestore";
 
 export async function deleteMessageForEveryone(chatId: string, messageId: string): Promise<void> {
   const messageRef = doc(db, "chats", chatId, "messages", messageId);
@@ -152,4 +152,26 @@ export function messagesQuery(chatId: string, topicId?: string) {
     );
   }
   return query(messagesRef, orderBy("timestamp", "asc"));
+}
+
+export async function toggleReaction(chatId: string, messageId: string, emoji: string, uid: string): Promise<void> {
+  const messageRef = doc(db, "chats", chatId, "messages", messageId);
+  const snapshot = await getDoc(messageRef);
+  if (!snapshot.exists()) return;
+
+  const data = snapshot.data();
+  const reactions = data.reactions || {};
+  const usersForEmoji = reactions[emoji] || [];
+
+  if (usersForEmoji.includes(uid)) {
+    // Remove reaction
+    await updateDoc(messageRef, {
+      [`reactions.${emoji}`]: arrayRemove(uid)
+    });
+  } else {
+    // Add reaction
+    await updateDoc(messageRef, {
+      [`reactions.${emoji}`]: arrayUnion(uid)
+    });
+  }
 }

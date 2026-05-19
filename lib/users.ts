@@ -2,7 +2,6 @@ import {
   doc,
   getDoc,
   setDoc,
-  updateDoc,
   serverTimestamp,
   collection,
   query,
@@ -112,7 +111,8 @@ export async function updateUserProfile(
     updateData.username = updateData.username.toLowerCase();
   }
   const userRef = doc(db, "users", uid);
-  await updateDoc(userRef, updateData);
+  // Use setDoc with merge so this works even if the doc was never created via signup
+  await setDoc(userRef, updateData, { merge: true });
 }
 
 /**

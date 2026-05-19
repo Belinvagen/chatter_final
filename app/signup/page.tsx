@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   updateProfile,
   GoogleAuthProvider,
   signInWithPopup,
@@ -50,7 +51,34 @@ export default function SignupPage() {
       toast.success("Account created! Welcome to Chatter 🎉");
       router.push("/");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Signup failed. Please try again.");
+      const code = (err as { code?: string }).code;
+      if (code === "auth/email-already-in-use") {
+        // The email exists in Firebase Auth. Try signing them in with the
+        // same password they entered — if it works, welcome them in.
+        try {
+          await signInWithEmailAndPassword(auth, email, password);
+          toast.success("Signed in to your existing account!");
+          router.push("/");
+          return;
+        } catch {
+          // Wrong password for the existing account
+          toast.error("An account with this email already exists. Please sign in instead.");
+          router.push("/login");
+          return;
+        }
+      }
+      const friendlyMessages: Record<string, string> = {
+        "auth/invalid-email":          "Please enter a valid email address.",
+        "auth/weak-password":          "Password is too weak. Use at least 6 characters.",
+        "auth/network-request-failed": "Network error. Please check your connection.",
+        "auth/too-many-requests":      "Too many attempts. Please wait and try again.",
+      };
+      console.error("[Signup error]", code, err);
+      toast.error(
+        code && friendlyMessages[code]
+          ? friendlyMessages[code]
+          : "Signup failed. Please try again."
+      );
     } finally { setLoading(false); }
   };
 
@@ -65,7 +93,9 @@ export default function SignupPage() {
       toast.success("Welcome!");
       router.push("/");
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Google sign-in failed. Please try again.");
+      const code = (err as { code?: string }).code;
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+      toast.error("Google sign-in failed. Please try again.");
     } finally { setLoading(false); }
   };
 

@@ -37,13 +37,13 @@ export function TopicsSidebar({ chatId, activeTopicId, onSelectTopic }: Props) {
   };
 
   return (
-    <div className="flex h-full w-56 flex-col border-r border-white/5 bg-[#060a14]">
+    <div className="flex h-full w-56 flex-col border-r border-green-100 bg-white">
       {/* Header */}
-      <div className="flex items-center justify-between border-b border-white/5 px-3 py-3">
-        <h3 className="text-sm font-semibold text-gray-300">Topics</h3>
+      <div className="flex items-center justify-between border-b border-green-100 px-3 py-3 bg-white shadow-sm">
+        <h3 className="text-sm font-semibold text-gray-800">Topics</h3>
         <button
           onClick={() => setShowAdd(!showAdd)}
-          className="flex h-7 w-7 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-white/5 hover:text-indigo-400 cursor-pointer"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-gray-400 transition-colors hover:bg-green-50 hover:text-green-600 cursor-pointer"
           title="Add topic"
         >
           <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
@@ -54,7 +54,7 @@ export function TopicsSidebar({ chatId, activeTopicId, onSelectTopic }: Props) {
 
       {/* Add topic form */}
       {showAdd && (
-        <div className="border-b border-white/5 p-3 space-y-2">
+        <div className="border-b border-green-100 p-3 space-y-2 bg-green-50/50">
           <input
             type="text"
             value={newName}
@@ -62,20 +62,20 @@ export function TopicsSidebar({ chatId, activeTopicId, onSelectTopic }: Props) {
             onKeyDown={(e) => e.key === "Enter" && handleAddTopic()}
             placeholder="Topic name…"
             maxLength={40}
-            className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-white placeholder-gray-500 outline-none focus:border-indigo-500/50"
+            className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-gray-800 placeholder-gray-400 outline-none focus:border-green-400 focus:ring-1 focus:ring-green-400/25"
             autoFocus
           />
           <div className="flex gap-2">
             <button
               onClick={handleAddTopic}
               disabled={adding || !newName.trim()}
-              className="flex-1 rounded-lg bg-indigo-500/20 py-1.5 text-xs font-medium text-indigo-400 hover:bg-indigo-500/30 disabled:opacity-40 cursor-pointer"
+              className="flex-1 rounded-lg bg-green-500 py-1.5 text-xs font-medium text-white hover:bg-green-600 disabled:opacity-40 cursor-pointer transition-colors"
             >
               {adding ? "…" : "Add"}
             </button>
             <button
               onClick={() => { setShowAdd(false); setNewName(""); }}
-              className="flex-1 rounded-lg bg-white/5 py-1.5 text-xs text-gray-400 hover:bg-white/10 cursor-pointer"
+              className="flex-1 rounded-lg border border-gray-200 py-1.5 text-xs text-gray-500 hover:bg-gray-50 cursor-pointer transition-colors"
             >
               Cancel
             </button>
@@ -88,11 +88,11 @@ export function TopicsSidebar({ chatId, activeTopicId, onSelectTopic }: Props) {
         {isLoading ? (
           <div className="space-y-2 p-2">
             {[...Array(3)].map((_, i) => (
-              <div key={i} className="h-8 rounded-lg bg-white/5 animate-pulse" />
+              <div key={i} className="h-8 rounded-lg bg-gray-100 animate-pulse" />
             ))}
           </div>
         ) : topics.length === 0 ? (
-          <p className="px-3 py-6 text-center text-xs text-gray-600">No topics yet</p>
+          <p className="px-3 py-6 text-center text-xs text-gray-400">No topics yet</p>
         ) : (
           topics.map((topic) => {
             const isActive = activeTopicId === topic.id;
@@ -102,11 +102,11 @@ export function TopicsSidebar({ chatId, activeTopicId, onSelectTopic }: Props) {
                 onClick={() => onSelectTopic(topic)}
                 className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition-all cursor-pointer ${
                   isActive
-                    ? "bg-indigo-500/10 text-indigo-400"
-                    : "text-gray-400 hover:bg-white/[0.03] hover:text-gray-300"
+                    ? "bg-green-100 text-green-700 border border-green-200"
+                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
                 }`}
               >
-                <span className="text-sm">#</span>
+                <span className="text-sm text-gray-400">#</span>
                 <span className="text-xs font-medium truncate">{topic.name}</span>
               </button>
             );

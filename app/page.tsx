@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
+import { useChats } from "@/hooks/useChats";
 import { ChatSidebar } from "@/components/chat/ChatSidebar";
 import { ChatWindow } from "@/components/chat/ChatWindow";
 import { NewChatModal } from "@/components/chat/NewChatModal";
@@ -16,12 +18,7 @@ function LandingView() {
       {/* Soft green glow */}
       <div className="pointer-events-none absolute top-1/3 h-80 w-80 rounded-full bg-green-300/30 blur-[120px]" />
 
-      <div className="relative z-10 animate-fade-in-up">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-50 px-4 py-1.5 text-sm font-medium text-green-700">
-          <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-          Now in public beta
-        </div>
-      </div>
+
 
       <h1 className="relative z-10 animate-fade-in-up text-4xl font-bold tracking-tight text-gray-900 sm:text-5xl lg:text-6xl [animation-delay:50ms]">
         Chat smarter with{" "}
@@ -56,6 +53,22 @@ function ChatView() {
   const [showNewChat, setShowNewChat] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [showSidebar, setShowSidebar] = useState(false);
+
+  // Auto-open a chat from ?chat= URL param (set by notification click)
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const { data: chats = [] } = useChats();
+
+  useEffect(() => {
+    const chatId = searchParams.get("chat");
+    if (!chatId || chats.length === 0) return;
+    const found = chats.find((c) => c.id === chatId);
+    if (found) {
+      setActiveChat(found);
+      // Remove the param from URL without a full navigation
+      router.replace("/", { scroll: false });
+    }
+  }, [searchParams, chats, router]);
 
   return (
     <div className="flex h-[calc(100dvh-4rem)]">

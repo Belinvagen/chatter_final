@@ -6,12 +6,17 @@ import { useAuth } from "@/hooks/useAuth";
 import { useProfileById } from "@/hooks/useProfileById";
 import { Avatar } from "@/components/Avatar";
 import { AudioPlayer } from "@/components/chat/AudioPlayer";
+import { LinkPreview } from "@/components/chat/LinkPreview";
+import { toggleReaction } from "@/lib/messages";
+import { useState } from "react";
 
 interface Props {
   message: Message;
   chat: Chat;
   /** When true, show sender avatar next to non-own messages */
   isGroup?: boolean;
+  /** Search query to highlight */
+  searchQuery?: string;
   /** Callback when user clicks Reply on this message */
   onReply?: () => void;
   /** Callback when user clicks Forward on this message */
@@ -22,8 +27,9 @@ interface Props {
   onDelete?: () => void;
 }
 
-export function MessageBubble({ message, chat, isGroup, onReply, onForward, onEdit, onDelete }: Props) {
+export function MessageBubble({ message, chat, isGroup, searchQuery, onReply, onForward, onEdit, onDelete }: Props) {
   const { user } = useAuth();
+  const [showReactionPicker, setShowReactionPicker] = useState(false);
   const isOwn = user?.uid === message.senderId;
   const isAdmin = user?.uid === chat.adminUid;
   const canDelete = isOwn || isAdmin;
@@ -109,6 +115,22 @@ export function MessageBubble({ message, chat, isGroup, onReply, onForward, onEd
     }
   };
 
+  const handleToggleReaction = async (emoji: string) => {
+    if (!user) return;
+    try {
+      await toggleReaction(chat.id, message.id, emoji, user.uid);
+      setShowReactionPicker(false);
+    } catch (error) {
+      console.error("Failed to toggle reaction:", error);
+    }
+  };
+
+  const reactionEmojis = ["❤️", "👍", "😂", "😲", "😢"];
+
+  // Extract first URL for Link Preview
+  const firstUrlMatch = message.text?.match(/(https?:\/\/[^\s]+)/);
+  const firstUrl = firstUrlMatch ? firstUrlMatch[0] : null;
+
   return (
     <div
       className={`flex w-full items-center ${isOwn ? "flex-row-reverse justify-start" : "flex-row justify-start"} group gap-2`}
@@ -163,9 +185,22 @@ export function MessageBubble({ message, chat, isGroup, onReply, onForward, onEd
         {/* Text content */}
         {message.text && (
           <p className="text-sm leading-relaxed break-words whitespace-pre-wrap">
-            {message.text}
+            {searchQuery && searchQuery.trim() ? (
+              message.text.split(new RegExp(`(${searchQuery})`, "gi")).map((part, i) =>
+                part.toLowerCase() === searchQuery.toLowerCase() ? (
+                  <mark key={i} className="bg-yellow-300 text-yellow-900 rounded-sm px-0.5">{part}</mark>
+                ) : (
+                  part
+                )
+              )
+            ) : (
+              message.text
+            )}
           </p>
         )}
+
+        {/* Link Preview */}
+        {firstUrl && <LinkPreview url={firstUrl} isOwn={isOwn} />}
 
         {/* Time and pending indicator */}
         <div
@@ -191,20 +226,76 @@ export function MessageBubble({ message, chat, isGroup, onReply, onForward, onEd
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
             </svg>
           ) : isOwn ? (
-            <div className={`flex text-[10px] ${isRead ? "text-white" : "text-white/60"}`}>
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={isRead ? 3 : 2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="m4.5 12.75 6 6 9-13.5" />
-                {isRead && <path strokeLinecap="round" strokeLinejoin="round" d="m10.5 12.75 6 6 9-13.5" className="opacity-50" style={{ transform: "translateX(-6px)" }} />}
-              </svg>
+            <div className={`flex items-center justify-center ${isRead ? "text-white" : "text-white/70"}`}>
+              {isRead ? (
+                <svg className="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 7.5l-8.25 8.25-3-3M22.5 7.5l-8.25 8.25M11.25 15.75l-3-3" />
+                </svg>
+              ) : (
+                <svg className="h-[14px] w-[14px]" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 7.5l-10.5 10.5-4.5-4.5" />
+                </svg>
+              )}
             </div>
           ) : null}
         </div>
+
+        {/* Reactions Display */}
+        {message.reactions && Object.keys(message.reactions).length > 0 && (
+          <div className={`absolute -bottom-3 flex flex-wrap gap-1 ${isOwn ? "right-2" : "left-2"}`}>
+            {Object.entries(message.reactions).map(([emoji, uids]) => {
+              if (!uids || uids.length === 0) return null;
+              const hasReacted = user ? uids.includes(user.uid) : false;
+              return (
+                <button
+                  key={emoji}
+                  onClick={() => handleToggleReaction(emoji)}
+                  className={`flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[11px] font-medium border shadow-sm transition-colors cursor-pointer ${
+                    hasReacted
+                      ? "bg-green-100 border-green-300 text-green-800"
+                      : "bg-white border-gray-200 text-gray-600 hover:bg-gray-50"
+                  }`}
+                >
+                  <span>{emoji}</span>
+                  <span className={hasReacted ? "text-green-700" : "text-gray-500"}>{uids.length}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Hover Action Buttons */}
       <div
-        className={`flex items-center gap-1 opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0`}
+        className={`relative flex items-center gap-1 opacity-0 md:group-hover:opacity-100 transition-opacity shrink-0`}
       >
+        {/* Reaction Button */}
+        {user && (
+          <div className="relative">
+            <button
+              onClick={() => setShowReactionPicker(!showReactionPicker)}
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white border border-gray-200 text-gray-500 hover:text-green-600 hover:border-green-300 hover:bg-green-50 transition-colors shadow-sm cursor-pointer"
+              title="Add Reaction"
+            >
+              <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15.182 15.182a4.5 4.5 0 0 1-6.364 0M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9.75 9.75c0 .414-.168.75-.375.75S9 10.164 9 9.75 9.168 9 9.375 9s.375.336.375.75Zm3.65 0c0 .414-.168.75-.375.75s-.375-.336-.375-.75.168-.75.375-.75.375.336.375.75Z" />
+              </svg>
+            </button>
+            {showReactionPicker && (
+              <div className="absolute bottom-full left-1/2 mb-2 -translate-x-1/2 flex items-center gap-1 rounded-full bg-white p-1.5 shadow-lg border border-gray-100 z-10">
+                {reactionEmojis.map(emoji => (
+                  <button
+                    key={emoji}
+                    onClick={() => handleToggleReaction(emoji)}
+                    className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-gray-100 transition-colors text-base cursor-pointer"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         {onReply && (
           <button
             onClick={onReply}

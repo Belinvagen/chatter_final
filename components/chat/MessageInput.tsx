@@ -5,7 +5,7 @@ import { useSendMessage } from "@/hooks/useSendMessage";
 import { uploadMessageAttachment } from "@/lib/storage";
 import type { AttachmentData } from "@/lib/messages";
 import { editMessage } from "@/lib/messages";
-import { updateTypingStatus } from "@/lib/chats";
+import { updateTypingStatus, clearTypingStatus } from "@/lib/chats";
 import { useAuth } from "@/hooks/useAuth";
 import toast from "react-hot-toast";
 import type { Message } from "@/types";
@@ -24,29 +24,61 @@ export function MessageInput({ chatId, topicId, replyTo, onCancelReply, editingM
   const { mutate: send, isPending } = useSendMessage();
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  // When editingMessage changes, populate the text
+  // Draft key
+  const draftKey = `draft_${chatId}${topicId ? `_${topicId}` : ""}`;
+
+  // When editingMessage or chat changes, populate the text
   useEffect(() => {
     if (editingMessage) {
       setText(editingMessage.text);
       inputRef.current?.focus();
     } else {
-      setText("");
+      // Try to load draft
+      const draft = localStorage.getItem(draftKey);
+      setText(draft || "");
     }
-  }, [editingMessage]);
+  }, [editingMessage, draftKey]);
 
   const { user } = useAuth();
   const lastTypingTimeRef = useRef<number>(0);
+  const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const handleTextChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    setText(e.target.value);
+    const newText = e.target.value;
+    setText(newText);
     
-    // Throttle typing updates to once every 2 seconds
+    if (!editingMessage) {
+      if (newText.trim()) {
+        localStorage.setItem(draftKey, newText);
+      } else {
+        localStorage.removeItem(draftKey);
+      }
+    }
+
+    if (!user) return;
+
+    // Send typing = true (throttled to once per 2s)
     const now = Date.now();
-    if (user && now - lastTypingTimeRef.current > 2000) {
+    if (now - lastTypingTimeRef.current > 2000) {
       lastTypingTimeRef.current = now;
       updateTypingStatus(chatId, user.uid).catch(console.error);
     }
+
+    // Debounce: clear typing indicator 2s after the last keystroke
+    if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+    typingTimeoutRef.current = setTimeout(() => {
+      clearTypingStatus(chatId, user.uid).catch(console.error);
+    }, 2000);
   };
+
+  // Clear typing indicator when unmounting or switching chats
+  useEffect(() => {
+    return () => {
+      if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current);
+      if (user) clearTypingStatus(chatId, user.uid).catch(console.error);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chatId]);
 
   // Attachment state
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -132,6 +164,9 @@ export function MessageInput({ chatId, topicId, replyTo, onCancelReply, editingM
 
       send({ chatId, text: trimmed, topicId, attachment: attachmentData, replyTo: replyToData });
       setText("");
+      if (!editingMessage) {
+        localStorage.removeItem(draftKey);
+      }
       setAttachment(null);
       setUploadProgress(0);
       if (onCancelReply) onCancelReply();

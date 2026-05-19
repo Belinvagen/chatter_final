@@ -4,9 +4,12 @@ import { Toaster } from "react-hot-toast";
 
 import { AuthProvider } from "@/providers/AuthProvider";
 import { QueryProvider } from "@/providers/QueryProvider";
+import { CallProvider } from "@/providers/CallProvider";
 import { Navbar } from "@/components/Navbar";
 import { PresenceManager } from "@/components/PresenceManager";
 import { GlobalNotifications } from "@/components/GlobalNotifications";
+import { IncomingCallToast } from "@/components/chat/IncomingCallToast";
+import { CallOverlay } from "@/components/chat/CallOverlay";
 
 import "./globals.css";
 
@@ -28,21 +31,25 @@ export default function RootLayout({
       <body suppressHydrationWarning>
         <QueryProvider>
           <AuthProvider>
-            <PresenceManager />
-            <GlobalNotifications />
-            <Navbar />
-            <main className="pt-16">{children}</main>
-            <Toaster
-              position="top-right"
-              toastOptions={{
-                style: {
-                  background: "#ffffff",
-                  color: "#14532d",
-                  border: "1px solid #bbf7d0",
-                  boxShadow: "0 4px 24px rgba(34,197,94,0.1)",
-                },
-              }}
-            />
+            <CallProvider>
+              <PresenceManager />
+              <GlobalNotifications />
+              <IncomingCallToast />
+              <CallOverlay />
+              <Navbar />
+              <main className="pt-16">{children}</main>
+              <Toaster
+                position="top-right"
+                toastOptions={{
+                  style: {
+                    background: "#ffffff",
+                    color: "#14532d",
+                    border: "1px solid #bbf7d0",
+                    boxShadow: "0 4px 24px rgba(34,197,94,0.1)",
+                  },
+                }}
+              />
+            </CallProvider>
           </AuthProvider>
         </QueryProvider>
       </body>

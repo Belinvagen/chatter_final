@@ -26,9 +26,21 @@ export default function LoginPage() {
       toast.success("Welcome back!");
       router.push("/");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Login failed. Please try again.";
-      toast.error(message);
+      const code = (err as { code?: string }).code;
+      const friendlyMessages: Record<string, string> = {
+        "auth/invalid-credential":   "Wrong email or password. Please try again.",
+        "auth/user-not-found":        "No account found with this email. Try signing up.",
+        "auth/wrong-password":        "Incorrect password. Please try again.",
+        "auth/invalid-email":         "Please enter a valid email address.",
+        "auth/user-disabled":         "This account has been disabled. Contact support.",
+        "auth/too-many-requests":     "Too many failed attempts. Please wait a moment and try again.",
+        "auth/network-request-failed":"Network error. Please check your connection.",
+      };
+      toast.error(
+        code && friendlyMessages[code]
+          ? friendlyMessages[code]
+          : "Login failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -51,11 +63,9 @@ export default function LoginPage() {
       toast.success("Welcome!");
       router.push("/");
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Google sign-in failed. Please try again.";
-      toast.error(message);
+      const code = (err as { code?: string }).code;
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return;
+      toast.error("Google sign-in failed. Please try again.");
     } finally {
       setLoading(false);
     }

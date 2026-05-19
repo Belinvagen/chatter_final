@@ -121,6 +121,14 @@ export async function updateTypingStatus(chatId: string, uid: string): Promise<v
   });
 }
 
+/** Clear the typing indicator for a user (called when they stop typing) */
+export async function clearTypingStatus(chatId: string, uid: string): Promise<void> {
+  const chatRef = doc(db, "chats", chatId);
+  await updateDoc(chatRef, {
+    [`typing.${uid}`]: deleteField(),
+  });
+}
+
 /** Delete a DM chat */
 export async function deleteChat(chatId: string): Promise<void> {
   const chatRef = doc(db, "chats", chatId);
@@ -136,5 +144,13 @@ export async function leaveGroup(chatId: string, uid: string): Promise<void> {
     [`pinned.${uid}`]: deleteField(),
     [`archived.${uid}`]: deleteField(),
     [`folder.${uid}`]: deleteField(),
+  });
+}
+
+/** Update the disappearing messages TTL for a chat (in seconds). Set to 0 to disable. */
+export async function updateTTLTimer(chatId: string, ttlSeconds: number): Promise<void> {
+  const chatRef = doc(db, "chats", chatId);
+  await updateDoc(chatRef, {
+    ttlTimer: ttlSeconds || deleteField(),
   });
 }

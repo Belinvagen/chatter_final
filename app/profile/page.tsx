@@ -114,7 +114,7 @@ export default function ProfilePage() {
     return (
       <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-indigo-500/20 border-t-indigo-500" />
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-green-200 border-t-green-500" />
           <p className="text-sm text-gray-400">Loading profile…</p>
         </div>
       </div>
@@ -126,13 +126,13 @@ export default function ProfilePage() {
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] items-center justify-center px-4 py-8">
       {/* Background glow */}
-      <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 h-64 w-64 rounded-full bg-indigo-500/10 blur-[120px]" />
+      <div className="pointer-events-none absolute top-1/4 left-1/2 -translate-x-1/2 h-64 w-64 rounded-full bg-green-300/20 blur-[120px]" />
 
-      <div className="glass w-full max-w-lg rounded-2xl p-8 animate-fade-in-up">
+      <div className="w-full max-w-lg rounded-2xl border border-green-100 bg-white p-8 shadow-xl shadow-green-100/50 animate-fade-in-up">
         {/* Header */}
         <div className="mb-8 text-center">
-          <h1 className="text-2xl font-bold text-white">Edit Profile</h1>
-          <p className="mt-1 text-sm text-gray-400">
+          <h1 className="text-2xl font-bold text-gray-900">Edit Profile</h1>
+          <p className="mt-1 text-sm text-gray-500">
             Customize how others see you
           </p>
         </div>
@@ -154,7 +154,7 @@ export default function ProfilePage() {
                   unoptimized
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-indigo-500 to-purple-600 text-3xl font-bold text-white">
+                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-green-500 to-emerald-600 text-3xl font-bold text-white">
                   {displayName?.[0]?.toUpperCase() ?? "?"}
                 </div>
               )}
@@ -196,7 +196,7 @@ export default function ProfilePage() {
           <div>
             <label
               htmlFor="displayName"
-              className="mb-1.5 block text-sm font-medium text-gray-300"
+              className="mb-1.5 block text-sm font-medium text-gray-700"
             >
               Display name
             </label>
@@ -207,7 +207,7 @@ export default function ProfilePage() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your name"
-              className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition-colors focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/25"
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 placeholder-gray-400 outline-none transition-colors focus:border-green-400 focus:ring-1 focus:ring-green-400/25"
             />
           </div>
 
@@ -215,12 +215,12 @@ export default function ProfilePage() {
           <div>
             <label
               htmlFor="username"
-              className="mb-1.5 block text-sm font-medium text-gray-300"
+              className="mb-1.5 block text-sm font-medium text-gray-700"
             >
               Username
             </label>
             <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-500">@</span>
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-gray-400">@</span>
               <input
                 id="username"
                 type="text"
@@ -229,17 +229,17 @@ export default function ProfilePage() {
                 onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9_]/g, ""))}
                 placeholder="johndoe"
                 maxLength={30}
-                className="w-full rounded-xl border border-white/10 bg-white/5 pl-8 pr-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition-colors focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/25"
+                className="w-full rounded-xl border border-gray-200 bg-white pl-8 pr-4 py-3 text-sm text-gray-800 placeholder-gray-400 outline-none transition-colors focus:border-green-400 focus:ring-1 focus:ring-green-400/25"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-600">Others can find you by this username</p>
+            <p className="mt-1 text-xs text-gray-500">Others can find you by this username</p>
           </div>
 
           {/* Status */}
           <div>
             <label
               htmlFor="status"
-              className="mb-1.5 block text-sm font-medium text-gray-300"
+              className="mb-1.5 block text-sm font-medium text-gray-700"
             >
               Status
             </label>
@@ -250,9 +250,9 @@ export default function ProfilePage() {
               onChange={(e) => setStatus(e.target.value)}
               placeholder="What's on your mind?"
               maxLength={100}
-              className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder-gray-500 outline-none transition-colors focus:border-indigo-500/50 focus:ring-1 focus:ring-indigo-500/25"
+              className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-800 placeholder-gray-400 outline-none transition-colors focus:border-green-400 focus:ring-1 focus:ring-green-400/25"
             />
-            <p className="mt-1 text-right text-xs text-gray-600">
+            <p className="mt-1 text-right text-xs text-gray-500">
               {status.length}/100
             </p>
           </div>
@@ -261,7 +261,7 @@ export default function ProfilePage() {
           <div>
             <label
               htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-gray-300"
+              className="mb-1.5 block text-sm font-medium text-gray-700"
             >
               Email
             </label>
@@ -270,7 +270,7 @@ export default function ProfilePage() {
               type="email"
               value={user.email ?? ""}
               disabled
-              className="w-full rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3 text-sm text-gray-500 cursor-not-allowed"
+              className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 text-sm text-gray-400 cursor-not-allowed"
             />
           </div>
 
@@ -278,7 +278,7 @@ export default function ProfilePage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-500/25 transition-all hover:shadow-indigo-500/40 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-green-200 transition-all hover:shadow-green-300 hover:brightness-110 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {saving ? "Saving…" : "Save changes"}
           </button>

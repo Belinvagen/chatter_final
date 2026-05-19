@@ -4,8 +4,10 @@ import { useRef, useEffect, useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfileById } from "@/hooks/useProfileById";
+import { useContactName } from "@/hooks/useContactName";
 import { useTopics } from "@/hooks/useTopics";
 import { useChats } from "@/hooks/useChats";
+import { useCall } from "@/providers/CallProvider";
 import { markChatAsRead } from "@/lib/chats";
 import { sendMessage, deleteMessageForEveryone, deleteMessageForMe } from "@/lib/messages";
 import { MessageBubble } from "@/components/chat/MessageBubble";
@@ -26,6 +28,7 @@ interface Props {
 
 export function ChatWindow({ chat: chatProp }: Props) {
   const { user } = useAuth();
+  const { startCall } = useCall();
 
   // ── Live chat: resolve from useChats cache so updates (name, avatar, members)
   //    are reflected instantly without page reload ──
@@ -38,6 +41,10 @@ export function ChatWindow({ chat: chatProp }: Props) {
   // Topic state for super groups
   const [activeTopic, setActiveTopic] = useState<Topic | null>(null);
   const { data: topics = [] } = useTopics(isSuperGroup ? chat.id : null);
+
+  // Search state
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Panel state
   const [showPanel, setShowPanel] = useState<
@@ -92,6 +99,17 @@ export function ChatWindow({ chat: chatProp }: Props) {
     ? (chat.participants.find((uid) => uid !== user?.uid) ?? "")
     : "";
   const { data: otherProfile } = useProfileById(otherUid || undefined);
+  const contactName = useContactName(otherUid || undefined);
+
+  // Capture the unread watermark ONCE when this chat is first opened
+  // (before markChatAsRead clears it) so the separator stays visible while reading.
+  const unreadWatermarkRef = useRef<number | null>(null);
+  useEffect(() => {
+    const ts = chat.lastRead?.[user?.uid ?? ""]?.seconds ?? null;
+    unreadWatermarkRef.current = ts;
+  // Only run when chatId changes (i.e. switching chats), not on every render
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chat.id]);
 
   // Display info
   let headerName = "";
@@ -104,7 +122,8 @@ export function ChatWindow({ chat: chatProp }: Props) {
     headerSubtext = `${chat.participants.length} members${isSuperGroup ? " · Super Group" : ""}`;
   } else {
     const fallback = chat.participantInfo[otherUid];
-    headerName = otherProfile?.displayName ?? fallback?.displayName ?? "Unknown";
+    // Prefer saved contact name > live profile name > cached name
+    headerName = contactName ?? otherProfile?.displayName ?? fallback?.displayName ?? "Unknown";
     headerAvatar = otherProfile?.avatarUrl ?? fallback?.avatarUrl;
     
     if (otherProfile) {
@@ -221,10 +240,20 @@ export function ChatWindow({ chat: chatProp }: Props) {
     }, 5000);
   };
 
-  // Filter messages hidden by user or pending deletion
-  const visibleMessages = messages.filter(msg => 
-    !msg.deletedFor?.includes(user?.uid || "") && !pendingDeletions.has(msg.id)
-  );
+  // Filter messages hidden by user, pending deletion, or expired (disappearing messages)
+  const visibleMessages = messages.filter(msg => {
+    if (msg.deletedFor?.includes(user?.uid || "") || pendingDeletions.has(msg.id)) return false;
+    if (chat.ttlTimer && msg.timestamp) {
+      const msgTime = msg.timestamp.seconds * 1000;
+      if (Date.now() - msgTime > chat.ttlTimer * 1000) return false;
+    }
+    return true;
+  });
+
+  const searchedMessages = visibleMessages.filter(msg => {
+    if (!searchQuery.trim()) return true;
+    return msg.text?.toLowerCase().includes(searchQuery.toLowerCase());
+  });
 
   return (
     <div className="flex h-full">
@@ -240,34 +269,84 @@ export function ChatWindow({ chat: chatProp }: Props) {
       {/* Main chat column */}
       <div className="flex flex-1 flex-col min-w-0">
         {/* Clickable chat header */}
-        <button
-          onClick={handleHeaderClick}
-          className="flex items-center gap-3 border-b border-green-100 bg-white px-5 py-3 shrink-0 text-left w-full hover:bg-green-50/50 transition-colors cursor-pointer shadow-sm"
-        >
-          <Avatar src={headerAvatar} name={headerName} size={10} />
-          <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-bold text-gray-800 truncate">
-              {headerName}
-            </h2>
-            <p className="text-[11px] text-gray-500">{headerSubtext}</p>
-          </div>
-          {isSuperGroup && activeTopic && (
-            <div className="rounded-lg bg-green-100 border border-green-200 px-3 py-1">
-              <span className="text-xs font-medium text-green-700">
-                # {activeTopic.name}
-              </span>
-            </div>
-          )}
-          <svg
-            className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${showPanel ? "rotate-180" : ""}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            strokeWidth={1.5}
-            stroke="currentColor"
+        <div className="flex items-center border-b border-green-100 bg-white shadow-sm shrink-0">
+          <button
+            onClick={handleHeaderClick}
+            className="flex flex-1 items-center gap-3 px-5 py-3 text-left hover:bg-green-50/50 transition-colors cursor-pointer min-w-0"
           >
-            <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-          </svg>
-        </button>
+            <Avatar src={headerAvatar} name={headerName} size={10} />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-sm font-bold text-gray-800 truncate">
+                {headerName}
+              </h2>
+              <p className="text-[11px] text-gray-500">{headerSubtext}</p>
+            </div>
+            {isSuperGroup && activeTopic && (
+              <div className="rounded-lg bg-green-100 border border-green-200 px-3 py-1">
+                <span className="text-xs font-medium text-green-700">
+                  # {activeTopic.name}
+                </span>
+              </div>
+            )}
+            <svg
+              className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${showPanel ? "rotate-180" : ""}`}
+              fill="none"
+              viewBox="0 0 24 24"
+              strokeWidth={1.5}
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+          
+          <div className="px-4 flex items-center gap-2">
+            {!isGroup && !isSearching && (
+              <>
+                <button
+                  onClick={() => startCall(chat, false, user?.displayName || "Someone")}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 hover:text-green-600 hover:bg-green-50 transition-colors cursor-pointer"
+                  title="Voice Call"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-2.896-1.596-5.25-3.95-6.847-6.847l1.293-.97c.362-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => startCall(chat, true, user?.displayName || "Someone")}
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 hover:text-green-600 hover:bg-green-50 transition-colors cursor-pointer"
+                  title="Video Call"
+                >
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
+                    <path strokeLinecap="round" d="M15.75 10.5l4.72-4.72a.75.75 0 011.28.53v11.38a.75.75 0 01-1.28.53l-4.72-4.72M4.5 18.75h9a2.25 2.25 0 002.25-2.25v-9a2.25 2.25 0 00-2.25-2.25h-9A2.25 2.25 0 002.25 7.5v9a2.25 2.25 0 002.25 2.25z" />
+                  </svg>
+                </button>
+              </>
+            )}
+            {isSearching ? (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Search messages..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="rounded-full border border-gray-200 bg-gray-50 px-3 py-1.5 text-xs outline-none focus:border-green-400 w-40"
+                  autoFocus
+                />
+                <button onClick={() => { setIsSearching(false); setSearchQuery(""); }} className="flex h-7 w-7 items-center justify-center rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer">
+                   <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                     <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                   </svg>
+                </button>
+              </div>
+            ) : (
+              <button onClick={() => setIsSearching(true)} className="flex h-8 w-8 items-center justify-center rounded-full text-gray-400 hover:text-green-600 hover:bg-green-50 transition-colors cursor-pointer" title="Search messages">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+                </svg>
+              </button>
+            )}
+          </div>
+        </div>
 
         {/* Messages area */}
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 bg-gray-50/50">
@@ -279,7 +358,7 @@ export function ChatWindow({ chat: chatProp }: Props) {
             <div className="flex h-full items-center justify-center">
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-green-200 border-t-green-500" />
             </div>
-          ) : visibleMessages.length === 0 ? (
+          ) : searchedMessages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center text-center">
               <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-green-50 border border-green-200">
                 <svg className="h-8 w-8 text-green-400" fill="none" viewBox="0 0 24 24" strokeWidth={1} stroke="currentColor">
@@ -287,39 +366,78 @@ export function ChatWindow({ chat: chatProp }: Props) {
                 </svg>
               </div>
               <p className="text-sm text-gray-500">
-                {isSuperGroup ? `No messages in #${activeTopic?.name}. Start the conversation!` : "No messages yet. Say hello! 👋"}
+                {isSuperGroup ? `No messages in #${activeTopic?.name}. Start the conversation!` : searchQuery ? "No messages match your search." : "No messages yet. Say hello! 👋"}
               </p>
             </div>
           ) : (
-            visibleMessages.map((msg) => (
-              <MessageBubble 
-                key={msg.id} 
-                message={msg} 
-                chat={chat}
-                isGroup={isGroup} 
-                onReply={() => { setReplyingTo(msg); setEditingMessage(null); }}
-                onForward={() => setForwardingMessage(msg)}
-                onEdit={() => { setEditingMessage(msg); setReplyingTo(null); }}
-                onDelete={() => setMessageToDelete(msg)}
-              />
-            ))
+            searchedMessages.map((msg, idx) => {
+              // Show an unread separator before the first message that's newer than
+              // the watermark we captured when the chat was opened.
+              const watermark = unreadWatermarkRef.current;
+              const msgSec = msg.timestamp?.seconds ?? 0;
+              const isFirstUnread =
+                watermark !== null &&
+                msgSec > watermark &&
+                msg.senderId !== user?.uid &&
+                (idx === 0 || (searchedMessages[idx - 1].timestamp?.seconds ?? 0) <= watermark);
+
+              return (
+                <div key={msg.id}>
+                  {isFirstUnread && !searchQuery && (
+                    <div className="flex items-center gap-3 px-4 py-2 my-1">
+                      <div className="flex-1 h-px bg-green-200" />
+                      <span className="text-[11px] font-semibold text-green-600 bg-green-50 border border-green-200 rounded-full px-2.5 py-0.5 whitespace-nowrap">
+                        New messages
+                      </span>
+                      <div className="flex-1 h-px bg-green-200" />
+                    </div>
+                  )}
+                  <MessageBubble
+                    message={msg}
+                    chat={chat}
+                    isGroup={isGroup}
+                    searchQuery={searchQuery}
+                    onReply={() => { setReplyingTo(msg); setEditingMessage(null); }}
+                    onForward={() => setForwardingMessage(msg)}
+                    onEdit={() => { setEditingMessage(msg); setReplyingTo(null); }}
+                    onDelete={() => setMessageToDelete(msg)}
+                  />
+                </div>
+              );
+            })
           )}
 
           {/* Typing Indicator */}
-          {chat.typing && Object.entries(chat.typing).some(([uid, timestamp]) => {
-            if (!user || uid === user.uid || !timestamp) return false;
-            const ms = timestamp.seconds ? timestamp.seconds * 1000 : Date.now();
-            return Date.now() - ms < 3000;
-          }) && (
-            <div className="flex items-center gap-2 text-gray-400 text-xs px-2 py-1 animate-pulse">
-              <div className="flex gap-1">
-                <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+          {(() => {
+            if (!chat.typing) return null;
+            const typingUids = Object.entries(chat.typing)
+              .filter(([uid, timestamp]) => {
+                if (!user || uid === user.uid || !timestamp) return false;
+                const ms = timestamp.seconds ? timestamp.seconds * 1000 : 0;
+                return Date.now() - ms < 6000;
+              })
+              .map(([uid]) => uid);
+            if (typingUids.length === 0) return null;
+
+            // For DMs, use the other person's name; for groups say "Someone"
+            let typingLabel: string;
+            if (!isGroup && otherProfile) {
+              typingLabel = `${otherProfile.displayName ?? headerName} is typing`;
+            } else {
+              typingLabel = "Someone is typing";
+            }
+
+            return (
+              <div className="flex items-center gap-2 text-gray-400 text-xs px-2 py-1">
+                <div className="flex gap-1">
+                  <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="h-1.5 w-1.5 bg-green-500 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                </div>
+                {typingLabel}…
               </div>
-              Someone is typing...
-            </div>
-          )}
+            );
+          })()}
 
           <div ref={bottomRef} />
         </div>
@@ -341,6 +459,7 @@ export function ChatWindow({ chat: chatProp }: Props) {
       {showPanel?.type === "user" && (
         <UserProfilePanel
           uid={showPanel.uid}
+          chat={!isGroup ? chat : undefined}
           onClose={() => setShowPanel(null)}
         />
       )}

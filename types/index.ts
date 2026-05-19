@@ -60,6 +60,9 @@ export interface Chat {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 
+  /** Disappearing messages TTL in seconds */
+  ttlTimer?: number;
+
   // ── Group-specific fields ──
   /** Group name (only for type: "group") */
   name?: string;
@@ -143,4 +146,7 @@ export interface Message {
 
   /** Client-side only — marks optimistic messages before server confirmation */
   pending?: boolean;
+
+  /** Reactions: { emoji: [uid1, uid2] } */
+  reactions?: Record<string, string[]>;
 }
